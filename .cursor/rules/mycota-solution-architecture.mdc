@@ -41,7 +41,7 @@ mycota/
 
 ## 2. Package Design
 
-Every package is one of three kinds. Decide which before writing code.
+Every package is one of three kinds. Decide which before writing code. How to keep the code inside one modular is in `modular-design`.
 
 ### Ports and adapters (framework-free)
 

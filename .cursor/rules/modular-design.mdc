@@ -1,0 +1,66 @@
+---
+description: How to build modular code: declare a concept once, derive the rest, extend by adding. SOLID as a review lens, with this repo's examples
+alwaysApply: true
+---
+
+# Modular design
+
+**The test: to add one more of something (a provider, an entity, a platform), how many
+existing functions change?** The answer should be none: you add a row or a file, and the compiler
+names anything you forgot. If you would have to search the code for the places that list the
+others, the design is wrong, even if every test passes.
+
+This matters more in a library: a consumer can't edit our `if` chain. If adding theirs means
+changing our source, they have to wait for a release or fork.
+
+## Rules
+
+1.  **Declare once, derive the rest.** Facts about a concept live in one table. Types, lists, tool
+    schemas, filters and loops are computed from it. Never write the same list twice.
+2.  **Don't name members of an open set in shared code.** Generic code loops over what was registered
+    and asks for a trait. It doesn't destructure, chain `if`s over, or spell out the members.
+
+    ```ts
+    // No: the table already says this. A new platform means editing the table and both functions.
+    if (platform === 'instagram' || platform === 'facebook') return 'meta';
+
+    // Yes: one table, and the reverse lookup and the lists come from it (social/connectors.ts).
+    return PLATFORM_CONNECTOR[platform];
+    ```
+3.  **Extend by adding (open/closed).** The consumer registers its own members and we never see their
+    names: `EntityRegistry` in `cms`, `SocialPublisherRegistry` in `social`, the tool list in `mcp`. Inside a
+    package, a growing `if`/`switch` becomes a table of `{ name: behaviour }` with names taken from its keys.
+4.  **Let the compiler keep closed sets complete.** Use `satisfies { [K in Union]: ... }` or
+    `Record<Union, ...>`, so a missing row is a type error. For an open set, check at registration and throw
+    there (a duplicate name, an unknown parent), not on first use.
+5.  **One reason to change (single responsibility).** Split by who would ask for the change, not by what
+    sounds related. `cms` keeps storage (`entity-def.ts`), write rules (`entity-spec.ts`) and the HTTP and MCP
+    surfaces apart for this reason.
+6.  **Small, optional capabilities (interface segregation).** An optional hook is left out when it
+    doesn't apply. No stubs, no "not implemented" throws. An adapter that can't do part of a port means
+    the port should be split.
+7.  **Any adapter works anywhere the port is accepted (substitution).** Callers never test which one they
+    were given, and the fake honours the same contract, errors included. Prefer a shared interface over
+    inheritance.
+8.  **Depend on ports, inject the implementation (dependency inversion).** See "Ports and adapters" in
+    `mycota-solution-architecture`: clients are injected, and every port ships a fake.
+
+## Where to stop
+
+*   **This is a review lens, not a reason to rewrite.** Apply it to the code you are changing and its
+    direct duplicates. Here a rewrite is also a release: keep exports, defaults and errors as they were
+    (see `release-on-merge`).
+*   **Closed sets may stay closed.** A `switch` over a protocol's methods or a vendor's fixed statuses is
+    fine when a new member needs new code anyway.
+*   **Two cases that differ on purpose are fine.** Put the difference in that member's row, written plainly.
+*   **No extension point without a consumer who needs it.** Every option is public API we have to keep. The
+    fake counts as a second implementation; a guess about the future doesn't.
+
+## Before you finish
+
+*   Name the next likely addition and count the edits it needs, for us and for a consumer. Say the number
+    in the PR if it isn't zero beyond the new row or file.
+*   Read generated code for this first. Long functions that do several jobs, and copied lists, are the
+    faults it introduces most.
+*   Test a registry with a member that exists only in the test (`cms/src/fixture.testing.ts`), so the
+    generic code can't quietly depend on ours.
