@@ -16,29 +16,38 @@ import type { ConnectionHealth, SocialPlatform } from './ports.js';
  */
 export type SocialConnector = 'meta' | 'tiktok' | 'x';
 
-export const CONNECTOR_PLATFORMS: Record<SocialConnector, SocialPlatform[]> = {
-  meta: ['instagram', 'facebook'],
-  tiktok: ['tiktok'],
-  x: ['x'],
-};
-
 export const CONNECTOR_LABELS: Record<SocialConnector, string> = {
   meta: 'Meta',
   tiktok: 'TikTok',
   x: 'X',
 };
 
-export const SOCIAL_CONNECTORS = Object.keys(CONNECTOR_PLATFORMS) as SocialConnector[];
+export const SOCIAL_CONNECTORS = Object.keys(CONNECTOR_LABELS) as SocialConnector[];
+
+/** Which OAuth product reaches each destination. Everything below is derived from this. */
+const PLATFORM_CONNECTOR: Record<SocialPlatform, SocialConnector> = {
+  instagram: 'meta',
+  facebook: 'meta',
+  tiktok: 'tiktok',
+  x: 'x',
+};
+
+const PLATFORMS = Object.keys(PLATFORM_CONNECTOR) as SocialPlatform[];
+
+export const CONNECTOR_PLATFORMS = Object.fromEntries(
+  SOCIAL_CONNECTORS.map((connector) => [connector, PLATFORMS.filter((p) => PLATFORM_CONNECTOR[p] === connector)]),
+) as Record<SocialConnector, SocialPlatform[]>;
 
 export function connectorForPlatform(platform: SocialPlatform): SocialConnector {
-  if (platform === 'instagram' || platform === 'facebook') return 'meta';
-  return platform;
+  return PLATFORM_CONNECTOR[platform];
 }
 
 /** Destinations to enable for a Connect/Reconnect click. `meta` lists both; each destination is opted in on its own. */
 export function platformsForConnector(id: string): SocialPlatform[] {
-  if (id === 'meta') return [...CONNECTOR_PLATFORMS.meta];
-  if (id === 'instagram' || id === 'facebook' || id === 'tiktok' || id === 'x') return [id];
+  const connector = SOCIAL_CONNECTORS.find((c) => c === id);
+  if (connector) return [...CONNECTOR_PLATFORMS[connector]];
+  const platform = PLATFORMS.find((p) => p === id);
+  if (platform) return [platform];
   throw new Error(`unknown social connector ${id}`);
 }
 
